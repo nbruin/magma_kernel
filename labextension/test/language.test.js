@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchBrackets } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
+import { keymap } from '@codemirror/view';
 import { highlightTree } from '@lezer/highlight';
 import { magma, magmaParser, roleHighlighting } from '../src/language.js';
 
@@ -64,4 +65,19 @@ test('distinguishes bracket roles visually and highlights incomplete constructs'
   assert.equal(spans.get(code.indexOf('x'))?.[0], 'x');
   assert.equal(spans.get(code.indexOf('|'))?.[0], '|');
   assert.deepEqual(nodes(code, 'ConstructorName'), [['ConstructorName', 'sub']]);
+});
+
+test('Enter preserves the current line indentation in Magma', () => {
+  for (const indent of ['    ', '\t', '']) {
+    const doc = indent + 'x := 1;';
+    const state = EditorState.create({
+      doc,
+      selection: { anchor: doc.length },
+      extensions: [keymap.of([{ key: 'Enter', run: () => false }]), magma()]
+    });
+    const enter = state.facet(keymap).flat().find(binding => binding.key === 'Enter');
+    let result;
+    assert.equal(enter.run({ state, dispatch: tr => { result = tr.newDoc.toString(); } }), true);
+    assert.equal(result, doc + '\n' + indent);
+  }
 });

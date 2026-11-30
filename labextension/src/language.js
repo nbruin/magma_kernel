@@ -1,5 +1,7 @@
+import { insertNewlineKeepIndent } from '@codemirror/commands';
 import { HighlightStyle, LanguageSupport, LRLanguage, syntaxHighlighting } from '@codemirror/language';
-import { EditorView } from '@codemirror/view';
+import { Prec } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
 import { NodeProp } from '@lezer/common';
 import { styleTags, Tag, tags } from '@lezer/highlight';
 import { parser } from './parser.js';
@@ -67,6 +69,13 @@ const roleTheme = EditorView.baseTheme(Object.fromEntries(
   ])
 ));
 
+const keepIndentOnEnter = Prec.high(keymap.of([{
+  key: 'Enter',
+  run: view => !view.state.readOnly && insertNewlineKeepIndent(view)
+}]));
+
 export function magma() {
-  return new LanguageSupport(magmaLanguage, [syntaxHighlighting(roleHighlighting), roleTheme]);
+  return new LanguageSupport(magmaLanguage, [
+    syntaxHighlighting(roleHighlighting), roleTheme, keepIndentOnEnter
+  ]);
 }
