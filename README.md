@@ -4,13 +4,39 @@ This kernel runs a persistent Magma computer algebra session in Jupyter.
 It requires a working Magma installation and a Unix PTY. It has been
 tested on Linux with Magma V2.30-1 and ipykernel 7.4.0.
 
+This kernel is a complete rewrite that incorporates improvements from
+[Costa's Magma kernel](https://github.com/edgarcosta/magma_kernel).
+
+- Tab completion uses Magma's built-in completion.
+- Help uses the local Magma handbook when available.
+- Shift-Tab offers a handbook link for the name at the cursor.
+- JupyterLab opens local help in a pane beside the notebook.
+- A custom CodeMirror mode highlights Magma syntax.
+
 ## Install
 
 Use Python 3.11 or newer. Install the wheel in the environment that runs
 JupyterLab 4 or Notebook 7.
 
+To install from GitHub, copy the URL of the `.whl` file for your chosen
+release. [GitHub releases](https://github.com/nbruin/magma_kernel/releases)
+
+```sh
+python -m pip install '<wheel-url>'
+```
+
+For example, this command installs v1.0.0.
+
 ```sh
 python -m pip install 'https://github.com/nbruin/magma_kernel/releases/download/v1.0.0/magmakernel-1.0.0-py3-none-any.whl'
+```
+
+With the GitHub CLI, you can download the latest wheel and install the
+downloaded file.
+
+```sh
+gh release download --repo nbruin/magma_kernel --pattern 'magmakernel-*-py3-none-any.whl'
+python -m pip install '<downloaded-wheel-filename>'
 ```
 
 Restart Jupyter and select **Magma**. The wheel installs both the kernelspec
