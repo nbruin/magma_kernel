@@ -1,0 +1,5 @@
+{
+  "packageManager": "python",
+  "packageName": "magmakernel",
+  "uninstallInstructions": "Use python -m pip uninstall magmakernel in the JupyterLab environment."
+}

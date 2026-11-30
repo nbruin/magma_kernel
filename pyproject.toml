@@ -15,3 +15,6 @@ magmakernel-install = "magmakernel.install:main"
 
 [tool.setuptools.packages.find]
 include = ["magmakernel"]
+
+[tool.setuptools.package-data]
+magmakernel = ["kernel.json"]

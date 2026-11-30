@@ -6,20 +6,22 @@ tested on Linux with Magma V2.30-1 and ipykernel 7.4.0.
 
 ## Install
 
-In the Python environment you want to use for the kernel, run the following
-from this checkout.
+Install the wheel in the Python environment that runs JupyterLab 4.
 
 ```sh
-python -m pip install .
-magmakernel-install --sys-prefix
+python -m pip install ./magmakernel-0.1.0-py3-none-any.whl
 ```
 
-Start JupyterLab from that environment and select **Magma**. For a Jupyter
-server in a different environment, run `magmakernel-install` without
-`--sys-prefix` to register the kernel for your user. The installer records
-the interpreter where the package was installed. The kernelspec identifier
-is `magmakernel`. Set `MAGMA_EXECUTABLE` in the server environment if Magma
-is installed outside its executable search path.
+Restart JupyterLab and select **Magma**. The wheel installs both the kernelspec
+and the prebuilt highlighting extension. Set `MAGMA_EXECUTABLE` in the server
+environment if Magma is installed outside its executable search path.
+
+For a kernel running in a separate Python environment, install the wheel in
+both environments. From the kernel environment, run
+`magmakernel-install --prefix /path/to/jupyterlab/env`. This replaces the
+server environment's bundled spec with one that points at the kernel
+environment's interpreter. Run it again after upgrading the wheel in the
+server environment. The kernelspec identifier is `magmakernel`.
 
 ## Notebook behavior
 
@@ -48,24 +50,34 @@ The prebuilt extension highlights Magma notebook cells and `.magma` files.
 For a `.m` file, click the current language in the editor status bar and
 choose **Magma**. JupyterLab also associates `.m` with other languages.
 
-To build and install the extension for your user, run the following from
-the checkout with Node.js, npm and `jupyter-builder` available.
-
-```sh
-cd labextension
-npm ci
-npm test
-npm run build
-extension_dir="$(jupyter --data-dir)/labextensions/jupyterlab-magma"
-mkdir -p "$extension_dir"
-cp -R dist/. "$extension_dir/"
-```
-
-Restart JupyterLab and refresh the browser. Reinstall the Python kernel and
-restart its session if upgrading from a version that advertised plain text.
 The editor distinguishes tuple brackets, generator declarations, and
 constructor brackets. It also highlights constructor separators, map arrows,
 and word comparisons such as `lt` and `gt`.
+
+## Build the wheel
+
+From the checkout, with Node.js, npm and `jupyter-builder` available:
+
+```sh
+(cd labextension && npm ci && npm test && npm run build)
+python -m pip wheel --no-deps --wheel-dir dist .
+```
+
+The wheel in `dist/` contains the Python kernel, kernelspec, and all prebuilt
+frontend assets. The target JupyterLab environment does not need Node.js.
+
+## GitHub Actions builds and releases
+
+Each branch push runs [the wheel workflow](.github/workflows/release-wheel.yml).
+It tests and builds the frontend, packages the wheel, and verifies installation
+in a fresh JupyterLab environment. On a successful run, download the
+`magmakernel-wheel` artifact from the Actions run and unzip it before
+installing the wheel.
+
+A version tag matching `pyproject.toml`, such as `v0.1.0`, runs those same
+checks and attaches the wheel to a GitHub Release. The hosted smoke test
+checks discovery and launch configuration. The Magma integration tests below
+require a machine with Magma installed.
 
 ## Integration tests
 

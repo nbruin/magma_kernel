@@ -1,0 +1,6 @@
+{
+  "argv": ["python", "-m", "magmakernel", "-f", "{connection_file}"],
+  "display_name": "Magma",
+  "language": "magma",
+  "interrupt_mode": "message"
+}

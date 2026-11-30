@@ -1,0 +1,3 @@
+include labextension/install.json
+include labextension/dist/package.json
+graft labextension/dist/static

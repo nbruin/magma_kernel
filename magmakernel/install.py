@@ -1,6 +1,7 @@
 import argparse
 import json
 import sys
+from importlib.resources import files
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -14,12 +15,9 @@ def main():
     location.add_argument("--prefix")
     args = parser.parse_args()
     prefix = sys.prefix if args.sys_prefix else args.prefix
-    spec = {
-        "argv": [sys.executable, "-m", "magmakernel", "-f", "{connection_file}"],
-        "display_name": "Magma",
-        "language": "magma",
-        "interrupt_mode": "message",
-    }
+    spec_text = files("magmakernel").joinpath("kernel.json").read_text(encoding="utf-8")
+    spec = json.loads(spec_text)
+    spec["argv"][0] = sys.executable
     with TemporaryDirectory() as directory:
         Path(directory, "kernel.json").write_text(json.dumps(spec), encoding="utf-8")
         path = KernelSpecManager().install_kernel_spec(
