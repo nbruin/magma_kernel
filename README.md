@@ -78,7 +78,7 @@ The tooltip offers a link to the handbook search results.
 
 | Frontend | With a local handbook |
 | --- | --- |
-| JupyterLab | A `?name` cell opens or updates the handbook pane beside the notebook. Clicking the Shift-Tab link opens the same pane. Use **Back** in the pane toolbar to return to the previous handbook page or search results. |
+| JupyterLab | A `?name` cell opens or updates the handbook pane beside the notebook. Clicking the Shift-Tab link opens the same pane. Use **Back** in the pane toolbar to return to the previous handbook page or search results. Links outside the local handbook open in a browser tab. |
 | Jupyter Notebook | Click the link in the cell output or Shift-Tab tooltip to open the handbook in a browser tab. |
 
 A bare `?` opens the local handbook home page in JupyterLab and gives a link

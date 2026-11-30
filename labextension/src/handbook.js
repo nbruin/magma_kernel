@@ -15,8 +15,26 @@ export const handbook = {
 
     const base = URLExt.join(PageConfig.getBaseUrl(), 'magma-handbook');
     const searchUrl = new URL(URLExt.join(base, 'search.html'), window.location.href);
+    const handbookPath = new URL(base + '/', searchUrl).pathname;
     let pane;
     let frame;
+
+    const openExternalLink = event => {
+      if (event.type === 'auxclick' && event.button !== 1) {
+        return;
+      }
+      const link = event.target.closest?.('a[href]');
+      if (!link) {
+        return;
+      }
+      const url = new URL(link.getAttribute('href'), link.ownerDocument.baseURI);
+      if ((url.protocol !== 'https:' && url.protocol !== 'http:') ||
+          (url.origin === searchUrl.origin && url.pathname.startsWith(handbookPath))) {
+        return;
+      }
+      event.preventDefault();
+      window.open(url.href, '_blank', 'noopener');
+    };
 
     const open = (url, notebook) => {
       if (!pane || pane.isDisposed) {
@@ -64,6 +82,8 @@ export const handbook = {
           remember();
           try {
             const source = element.contentWindow;
+            source.document.addEventListener('click', openExternalLink, true);
+            source.document.addEventListener('auxclick', openExternalLink, true);
             if (source.navigation) {
               source.navigation.addEventListener('currententrychange', remember);
             } else {
