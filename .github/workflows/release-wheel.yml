@@ -1,0 +1,112 @@
+name: Build Magma kernel wheel
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: labextension/package-lock.json
+
+      - name: Check release tag
+        if: github.ref_type == 'tag'
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+
+          with open("pyproject.toml", "rb") as source:
+              version = tomllib.load(source)["project"]["version"]
+          expected = f"v{version}"
+          if os.environ["GITHUB_REF_NAME"] != expected:
+              raise SystemExit(f"Release tag must match the Python package version ({expected})")
+          PY
+
+      - name: Install the Jupyter extension builder
+        run: python -m pip install jupyter-builder==1.3.0
+
+      - name: Build and test the frontend extension
+        working-directory: labextension
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Build the wheel
+        run: python -m pip wheel --no-deps --wheel-dir dist .
+
+      - name: Verify the installed wheel
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv wheel-check
+          wheel-check/bin/python -m pip install 'jupyterlab==4.6.6' "$GITHUB_WORKSPACE"/dist/*.whl
+          wheel-check/bin/python - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          from jupyter_client import KernelManager
+          from jupyter_core.paths import jupyter_path
+          from jupyterlab.commands import get_federated_extensions
+          from magmakernel.kernel import MagmaKernel
+          from magmakernel.session import terminated_code
+
+          kernel = KernelManager(kernel_name="magmakernel")
+          assert Path(kernel.kernel_spec.resource_dir).is_relative_to(sys.prefix)
+          assert kernel.kernel_spec.interrupt_mode == "message"
+          assert kernel.format_kernel_cmd()[0] == sys.executable
+          assert MagmaKernel.language_info["mimetype"] == "text/x-magma"
+          assert terminated_code("1 + 1") == "1 + 1;"
+
+          extension = get_federated_extensions(jupyter_path("labextensions"))["jupyterlab-magma"]
+          extension_path = Path(extension["ext_dir"], "jupyterlab-magma")
+          assert extension_path.is_relative_to(sys.prefix)
+          manifest = json.loads((extension_path / "package.json").read_text())
+          assert (extension_path / manifest["jupyterlab"]["_build"]["load"]).is_file()
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: magmakernel-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: magmakernel-wheel
+          path: dist
+
+      - name: Attach the wheel to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.whl --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.whl --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi
