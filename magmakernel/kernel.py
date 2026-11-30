@@ -1,4 +1,5 @@
 import asyncio
+import os
 import re
 from html import escape
 from importlib.metadata import version
@@ -14,12 +15,17 @@ HANDBOOK = "https://magma.maths.usyd.edu.au/magma/handbook/"
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 
 
-def help_data(term):
-    query = urlencode({"chapters": 1, "examples": 1, "intrinsics": 1, "query": term})
-    url = f"{HANDBOOK}search?{query}"
+def help_data(term, *, open_pane=False):
+    local = os.environ.get("MAGMA_JUPYTER_HANDBOOK_URL")
+    if local:
+        url = local + "search.html?" + urlencode({"q": term}) if term else local + "index.html"
+    else:
+        query = urlencode({"chapters": 1, "examples": 1, "intrinsics": 1, "query": term})
+        url = f"{HANDBOOK}search?{query}"
+    link = url + "#magma-handbook-pane" if local and open_pane else url
     return {
         "text/plain": f"Magma help for {term}: {url}",
-        "text/html": f'<a href="{escape(url, quote=True)}">Magma help for {escape(term)}</a>',
+        "text/html": f'<a target="_blank" rel="noopener" href="{escape(link, quote=True)}">Magma help for {escape(term)}</a>',
     }
 
 
@@ -31,6 +37,9 @@ class MagmaKernel(Kernel):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        local = os.environ.get("MAGMA_JUPYTER_HANDBOOK_URL")
+        if local:
+            self.help_links = [{"text": "Magma Handbook", "url": local + "index.html"}]
         self.magma = MagmaSession()
         self.language_info = {**self.language_info, "version": self.magma.version}
         self.banner = f"Magma {self.magma.version}"
@@ -62,9 +71,13 @@ class MagmaKernel(Kernel):
             return reply
         if code.startswith("?"):
             if not silent:
+                term = code[1:].strip()
+                metadata = {}
+                if os.environ.get("MAGMA_JUPYTER_HANDBOOK_URL"):
+                    metadata["magma_handbook_query"] = term
                 self.send_response(self.iopub_socket, "display_data", {
-                    "data": help_data(code[1:].strip()),
-                    "metadata": {},
+                    "data": help_data(term),
+                    "metadata": metadata,
                 })
             return reply
 
@@ -118,6 +131,6 @@ class MagmaKernel(Kernel):
     async def do_inspect(self, code, cursor_pos, detail_level=0, omit_sections=()):
         for match in IDENTIFIER.finditer(code):
             if match.start() <= cursor_pos <= match.end():
-                return {"status": "ok", "found": True, "data": help_data(match[0]),
+                return {"status": "ok", "found": True, "data": help_data(match[0], open_pane=True),
                         "metadata": {}}
         return {"status": "ok", "found": False, "data": {}, "metadata": {}}

@@ -1,6 +1,6 @@
 {
   "name": "jupyterlab-magma",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Magma syntax highlighting for JupyterLab",
   "private": true,
   "type": "module",
@@ -13,7 +13,11 @@
   "dependencies": {
     "@codemirror/language": "^6.0.0",
     "@codemirror/view": "^6.0.0",
+    "@jupyterlab/application": "^4.6.6",
+    "@jupyterlab/apputils": "^4.7.6",
     "@jupyterlab/codemirror": "^4.0.0",
+    "@jupyterlab/coreutils": "^6.6.6",
+    "@jupyterlab/notebook": "^4.6.6",
     "@lezer/common": "^1.0.0",
     "@lezer/highlight": "^1.0.0",
     "@lezer/lr": "^1.0.0"

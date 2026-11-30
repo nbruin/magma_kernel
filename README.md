@@ -6,13 +6,14 @@ tested on Linux with Magma V2.30-1 and ipykernel 7.4.0.
 
 ## Install
 
-Install the wheel in the Python environment that runs JupyterLab 4.
+Use Python 3.11 or newer. Install the wheel in the environment that runs
+JupyterLab 4 or Notebook 7.
 
 ```sh
-python -m pip install ./magmakernel-0.1.0-py3-none-any.whl
+python -m pip install 'https://github.com/nbruin/magma_kernel/releases/download/v1.0.0/magmakernel-1.0.0-py3-none-any.whl'
 ```
 
-Restart JupyterLab and select **Magma**. The wheel installs both the kernelspec
+Restart Jupyter and select **Magma**. The wheel installs both the kernelspec
 and the prebuilt highlighting extension. Set `MAGMA_EXECUTABLE` in the server
 environment if Magma is installed outside its executable search path.
 
@@ -32,8 +33,7 @@ server environment. The kernelspec identifier is `magmakernel`.
 - Output streams while Magma runs. Recognized runtime and syntax diagnostics
   produce a structured Jupyter error and allow the client to stop queued
   execution.
-- Tab completion uses Magma's completion intrinsic. Use `?Factorization`
-  in a cell or request inspection at the cursor for a handbook search link.
+- Tab completion uses Magma's completion intrinsic.
 - Jupyter's interrupt command interrupts the active Magma computation.
   If the process exits or fails to respond to an interrupt, the kernel reports
   the loss of session state and starts a fresh Magma process on the next cell.
@@ -43,6 +43,33 @@ detection matches diagnostic prefixes at the start of lines. User output
 with those prefixes can be treated as an error, and diagnostics with other
 formats may be missed. Frontend stdin, `user_expressions`, and the Jupyter
 debugger are unsupported. Multiline completeness requests return `unknown`.
+
+## Magma help
+
+Run `?Factorization` in a Magma cell to search the handbook. For help without
+executing the cell, put the cursor on an intrinsic name and press **Shift-Tab**.
+The tooltip offers a link to the handbook search results.
+
+| Frontend | With a local handbook |
+| --- | --- |
+| JupyterLab | A `?name` cell opens or updates the handbook pane beside the notebook. Clicking the Shift-Tab link opens the same pane. Use **Back** in the pane toolbar to return to the previous handbook page or search results. |
+| Jupyter Notebook | Click the link in the cell output or Shift-Tab tooltip to open the handbook in a browser tab. |
+
+A bare `?` opens the local handbook home page in JupyterLab and gives a link
+to it in Jupyter Notebook. If the server cannot find a local handbook, both
+frontends provide clickable links to the public Magma handbook in a browser tab.
+
+### Local handbook discovery
+
+The wheel enables a Jupyter Server extension that serves the installed HTML
+handbook at `/magma-handbook/` under Jupyter's base URL, on the same server and
+port as the notebook. It uses Jupyter's authentication.
+
+Set `MAGMA_HTML_DIR` in the **Jupyter server's environment** to specify the
+HTML directory. Otherwise, the extension finds `MAGMA_EXECUTABLE` (default
+`magma`), resolves symlinks, and looks for `doc/html` beside that executable.
+The directory must contain both `index.html` and `search.html`. Restart
+Jupyter after changing the directory setting.
 
 ## Syntax highlighting in JupyterLab
 
@@ -74,7 +101,7 @@ in a fresh JupyterLab environment. On a successful run, download the
 `magmakernel-wheel` artifact from the Actions run and unzip it before
 installing the wheel.
 
-A version tag matching `pyproject.toml`, such as `v0.1.0`, runs those same
+A version tag matching `pyproject.toml`, such as `v1.0.0`, runs those same
 checks and attaches the wheel to a GitHub Release. The hosted smoke test
 checks discovery and launch configuration. The Magma integration tests below
 require a machine with Magma installed.

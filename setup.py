@@ -16,6 +16,7 @@ if not entry or not (extension / entry).is_file():
 
 target = Path("share/jupyter/labextensions/jupyterlab-magma")
 files_by_directory = {
+    Path("etc/jupyter/jupyter_server_config.d"): ["jupyter-config/magmakernel.json"],
     target: [str(manifest), "labextension/install.json"],
     Path("share/jupyter/kernels/magmakernel"): ["magmakernel/kernel.json"],
 }

@@ -1,7 +1,8 @@
 import { IEditorLanguageRegistry } from '@jupyterlab/codemirror';
+import { handbook } from './handbook.js';
 import { magma } from './language.js';
 
-export default {
+const language = {
   id: 'jupyterlab-magma:language',
   autoStart: true,
   requires: [IEditorLanguageRegistry],
@@ -14,3 +15,5 @@ export default {
     });
   }
 };
+
+export default [language, handbook];
