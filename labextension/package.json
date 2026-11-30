@@ -1,0 +1,31 @@
+{
+  "name": "jupyterlab-magma",
+  "version": "0.1.0",
+  "description": "Magma syntax highlighting for JupyterLab",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "generate": "lezer-generator src/magma.grammar -o src/parser.js",
+    "build": "npm run generate && jupyter-builder build .",
+    "test": "npm run generate && node --test"
+  },
+  "dependencies": {
+    "@codemirror/language": "^6.0.0",
+    "@codemirror/view": "^6.0.0",
+    "@jupyterlab/codemirror": "^4.0.0",
+    "@lezer/common": "^1.0.0",
+    "@lezer/highlight": "^1.0.0",
+    "@lezer/lr": "^1.0.0"
+  },
+  "devDependencies": {
+    "@codemirror/state": "^6.0.0",
+    "@jupyter/builder": "^1.0.0",
+    "@jupyterlab/core-meta": "4.6.6",
+    "@lezer/generator": "^1.0.0"
+  },
+  "jupyterlab": {
+    "extension": true,
+    "outputDir": "dist"
+  }
+}

@@ -1,0 +1,58 @@
+@top Program { item* }
+
+@skip { whitespace | LineComment | BlockComment }
+
+item {
+  Constructor | GeneratorNames | Tuple | Parens | Sequence | Set |
+  Keyword | WordOperator | Identifier | Number | String | Operator | Arrow |
+  MapArrow | Assignment | Separator | Comma | Punctuation
+}
+
+Constructor { ConstructorName AngleOpen item* AngleClose }
+GeneratorNames { GeneratorOpen (GeneratorName (Comma GeneratorName)*)? AngleClose }
+GeneratorName { Identifier }
+Tuple { AngleOpen item* AngleClose }
+Parens { "(" item* ")" }
+Sequence { "[" item* "]" }
+Set { "{" item* "}" }
+
+@external tokens context from "./tokens.js" { GeneratorOpen, ConstructorName }
+
+Keyword {
+  @specialize<Identifier, "and" | "assert" | "assert2" | "assert3" | "break" |
+    "by" | "case" | "catch" | "clear" | "continue" | "declare" | "delete" |
+    "do" | "elif" | "else" | "end" | "error" | "eval" | "exists" | "for" |
+    "forall" | "forward" | "freeze" | "function" | "if" | "import" |
+    "intrinsic" | "load" | "local" | "not" | "or" | "print" | "printf" |
+    "procedure" | "quit" | "read" | "readi" | "repeat" | "require" |
+    "requirege" | "requirerange" | "return" | "save" | "select" | "then" |
+    "time" | "to" | "try" | "until" | "vprint" | "vprintf" | "when" |
+    "where" | "while" | "true" | "false">
+}
+WordOperator {
+  @specialize<Identifier, "eq" | "ne" | "lt" | "le" | "gt" | "ge" |
+    "cmpeq" | "cmpne" | "in" | "notin" | "subset" | "div" | "mod" |
+    "join" | "meet" | "diff" | "sdiff" | "cat" | "xor">
+}
+
+@tokens {
+  whitespace { $[ \t\r\n]+ }
+  LineComment { "//" ![\r\n]* }
+  BlockComment { "/*" (![*] | "*"+ ![*/])* ("*"+ "/" | "*"*) }
+  String { '"' (!["\\\r\n] | "\\" ![\r\n])* '"'? }
+  Identifier { $[a-zA-Z_] $[a-zA-Z_0-9]* }
+  Number { @digit+ ("." @digit+)? ($[eE] $[+-]? @digit+)? }
+  AngleOpen { "<" }
+  AngleClose { ">" }
+  Assignment { ":=" }
+  Arrow { "->" }
+  MapArrow { ":->" }
+  Separator { "|" }
+  Comma { "," }
+  Operator { ".." | $[+*/^=#!~&-] }
+  Punctuation { $[;:.\x60] }
+  @precedence { LineComment, BlockComment, Operator }
+  @precedence { MapArrow, Arrow, Assignment, Operator, Punctuation }
+}
+
+@detectDelim

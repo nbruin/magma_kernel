@@ -1,0 +1,99 @@
+"""Integration tests for an installed magmakernel kernelspec and real Magma."""
+
+import unittest
+from time import monotonic
+
+from jupyter_client import KernelManager
+
+
+class KernelTest(unittest.TestCase):
+    def setUp(self):
+        self.manager = KernelManager(kernel_name="magmakernel", transport="ipc")
+        self.manager.start_kernel()
+        self.addCleanup(self.manager.shutdown_kernel)
+        self.client = self.manager.client()
+        self.client.start_channels()
+        self.addCleanup(self.client.stop_channels)
+        self.client.wait_for_ready(timeout=25)
+
+    def reply(self, message_id):
+        deadline = monotonic() + 15
+        while True:
+            message = self.client.get_shell_msg(timeout=max(0, deadline - monotonic()))
+            if message["parent_header"].get("msg_id") == message_id:
+                return message["content"]
+
+    def events(self, message_id):
+        deadline = monotonic() + 15
+        while True:
+            message = self.client.get_iopub_msg(timeout=max(0, deadline - monotonic()))
+            if message["parent_header"].get("msg_id") != message_id:
+                continue
+            kind, content = message["msg_type"], message["content"]
+            if kind == "status" and content["execution_state"] == "idle":
+                return
+            yield kind, content
+
+    def execute(self, code, **kwargs):
+        message_id = self.client.execute(code, **kwargs)
+        return self.reply(message_id), list(self.events(message_id))
+
+    def assert_output(self, code, expected):
+        reply, events = self.execute(code)
+        self.assertEqual(reply["status"], "ok", reply)
+        output = "".join(content["text"] for kind, content in events if kind == "stream")
+        self.assertEqual(output.strip(), expected)
+
+    def test_state_long_lines_and_multiline_cells(self):
+        self.assert_output('value := "' + "x" * 10000 + '"; // trailing comment', "")
+        self.assert_output("#value", "10000")
+        self.assert_output("for i in [1..2] do\n print i;\nend for;", "1\n2")
+
+    def test_structured_errors_and_queue(self):
+        failed = self.client.execute('Sleep(1); error "deliberate failure";', stop_on_error=True)
+        queued = self.client.execute("queued_cell := 99;")
+        self.assertEqual(self.reply(failed)["status"], "error")
+        self.assertTrue(any(kind == "error" for kind, _ in self.events(failed)))
+        self.assertIn(self.reply(queued)["status"], {"aborted", "abort"})
+        reply, _ = self.execute("1 + ;")
+        self.assertEqual(reply["status"], "error")
+        self.assert_output("assigned queued_cell;", "false")
+        self.assert_output("1 + 1;", "2")
+
+    def test_help_completion_and_silence(self):
+        info = self.reply(self.client.kernel_info())
+        self.assertEqual(info["supported_features"], [])
+        self.assertEqual(info["language_info"]["mimetype"], "text/x-magma")
+        self.assertEqual(info["language_info"]["codemirror_mode"], "magma")
+        self.assertIn("Factorization", self.reply(self.client.complete("Factoriz", 8))["matches"])
+        inspection = self.reply(self.client.inspect("Factorization", 5))
+        self.assertTrue(inspection["found"])
+        _, events = self.execute("?Factorization", silent=True)
+        self.assertFalse(any(kind == "display_data" for kind, _ in events))
+
+    def test_interrupt_and_streaming(self):
+        self.assert_output("saved := 41;", "")
+        message_id = self.client.execute('print "started"; Sleep(12); print "finished";')
+        events = self.events(message_id)
+        for kind, content in events:
+            if kind == "stream" and "started" in content["text"]:
+                self.assertNotIn("finished", content["text"])
+                self.manager.interrupt_kernel()
+                break
+        else:
+            self.fail("Did not receive streaming output")
+        list(events)
+        reply = self.reply(message_id)
+        self.assertEqual(reply.get("ename"), "KeyboardInterrupt", reply)
+        self.assert_output("saved + 1;", "42")
+
+    def test_exit_and_recovery(self):
+        self.assert_output("saved := 41;", "")
+        reply, _ = self.execute("quit;")
+        self.assertEqual(reply.get("ename"), "MagmaSessionLost", reply)
+        self.assert_output("assigned saved;", "false")
+        self.assert_output("2 + 2;", "4")
+
+
+if __name__ == "__main__":
+    unittest.main()

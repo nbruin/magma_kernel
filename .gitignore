@@ -1,6 +1,11 @@
-__pycache__
-*.pyc
+__pycache__/
+*.egg-info/
 build/
 dist/
-magma_kernel.egg-info/
-MANIFEST
+.venv/
+labextension/node_modules/
+labextension/dist/
+labextension/src/parser.js
+labextension/src/parser.terms.js
+
+.ipynb_checkpoints/
