@@ -20,8 +20,10 @@ files_by_directory = {
     target: [str(manifest), "labextension/install.json"],
     Path("share/jupyter/kernels/magmakernel"): ["magmakernel/kernel.json"],
 }
-for asset in sorted((extension / "static").rglob("*")):
-    if asset.is_file():
+for directory in ("static", "schemas"):
+    for asset in sorted((extension / directory).rglob("*")):
+        if not asset.is_file():
+            continue
         destination = target / asset.parent.relative_to(extension)
         files_by_directory.setdefault(destination, []).append(str(asset))
 

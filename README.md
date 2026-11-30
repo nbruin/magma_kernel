@@ -102,6 +102,9 @@ Jupyter after changing the directory setting.
 The prebuilt extension highlights Magma notebook cells and `.magma` files.
 For a `.m` file, click the current language in the editor status bar and
 choose **Magma**. JupyterLab also associates `.m` with other languages.
+To make Magma the default for all `.m` files, go to **Settings → Settings
+Editor → Magma**, enable **Use Magma for .m files**, and reload JupyterLab.
+The setting is off by default.
 
 The editor distinguishes tuple brackets, generator declarations, and
 constructor brackets. It also highlights constructor separators, map arrows,

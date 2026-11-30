@@ -1,0 +1,14 @@
+{
+  "title": "Magma",
+  "description": "Settings for Magma syntax highlighting.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "preferMagmaForMFiles": {
+      "title": "Use Magma for .m files",
+      "description": "Use Magma syntax highlighting by default when opening .m files. Reload JupyterLab after changing this setting.",
+      "type": "boolean",
+      "default": false
+    }
+  }
+}
