@@ -1,6 +1,6 @@
 {
   "name": "jupyterlab-magma",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Magma syntax highlighting for JupyterLab",
   "private": true,
   "type": "module",
