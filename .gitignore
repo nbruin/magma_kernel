@@ -9,3 +9,4 @@ labextension/src/parser.js
 labextension/src/parser.terms.js
 
 .ipynb_checkpoints/
+*.chat

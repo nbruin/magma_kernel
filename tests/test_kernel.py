@@ -60,6 +60,17 @@ class KernelTest(unittest.TestCase):
         self.assert_output("assigned queued_cell;", "false")
         self.assert_output("1 + 1;", "2")
 
+    def test_source_is_available_after_cell_execution(self):
+        self.assert_output(
+            "\n\nfunction cached_inverse(n)\n    return 1/n;\nend function;",
+            "",
+        )
+        reply, events = self.execute("cached_inverse(0);")
+        self.assertEqual(reply["status"], "error")
+        output = "".join(content["text"] for kind, content in events if kind == "stream")
+        self.assertIn("line 4, column", output)
+        self.assertIn("return 1/n;", output)
+
     def test_help_completion_and_silence(self):
         info = self.reply(self.client.kernel_info())
         self.assertEqual(info["supported_features"], [])

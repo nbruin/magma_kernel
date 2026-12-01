@@ -1,12 +1,12 @@
 import os
 import re
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from threading import Event, RLock
 from time import monotonic
 from uuid import uuid4
 
 import pexpect
+
+from .source_cache import CellSourceCache
 
 
 DIAGNOSTIC = re.compile(r"^\s*((?:Runtime|User|Internal|System) error)\b(.*)$")
@@ -26,6 +26,7 @@ def terminated_code(code):
 class MagmaSession:
     def __init__(self):
         self.child = None
+        self.sources = None
         self.interrupt = Event()
         self.stopping = Event()
         self.lock = RLock()
@@ -47,15 +48,23 @@ class MagmaSession:
             self.version = self.query(
                 'Sprintf("%o.%o-%o", a, b, c) where a, b, c := GetVersion();'
             ).strip()
+            # The PTY has echo disabled and commands are synchronized by the prompt.
+            self.child.delaybeforesend = None
+            self.sources = CellSourceCache()
         except BaseException:
             self.close()
             raise
 
     def close(self):
         with self.lock:
-            if self.child is not None:
-                self.child.close(force=True)
+            try:
+                if self.child is not None:
+                    self.child.close(force=True)
+            finally:
                 self.child = None
+                if self.sources is not None:
+                    self.sources.close()
+                    self.sources = None
 
     def query(self, command):
         with self.lock:
@@ -67,17 +76,17 @@ class MagmaSession:
                 raise SessionLost("Magma stopped responding. Session state was lost.") from exc
             return self.child.before.replace("\r\n", "\n")
 
-    def execute(self, code, publish):
-        with self.lock, TemporaryDirectory(prefix="jupyter-magma-") as directory:
+    def execute(self, code, publish, cell_id=None):
+        with self.lock:
             if self.stopping.is_set():
                 raise SessionLost("The kernel is shutting down.")
             if self.child is None:
                 self.start()
-            filename = Path(directory, "cell.m")
-            filename.write_text(terminated_code(code) + "\n", encoding="utf-8")
-            magma_path = str(filename).replace("\\", "\\\\").replace('"', '\\"')
-            self.child.sendline(f'load "{magma_path}";')
-            return self.read_cell(str(filename), publish)
+            source = (terminated_code(code) + "\n").encode("utf-8")
+            with self.sources.source(source, cell_id) as filename:
+                magma_path = str(filename).replace("\\", "\\\\").replace('"', '\\"')
+                self.child.sendline(f'load "{magma_path}";')
+                return self.read_cell(str(filename), publish)
 
     def read_cell(self, filename, publish):
         pending = ""

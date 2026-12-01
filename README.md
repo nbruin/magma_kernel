@@ -56,6 +56,9 @@ server environment. The kernelspec identifier is `magmakernel`.
   persist across cells. The kernel appends a semicolon when the last
   non-whitespace character is something else. Write the semicolon explicitly
   before a trailing comment.
+- Cell sources are cached to help tracebacks in error reporting. The cache is
+  capped in size with an eviction strategy that tries to preserve sources in
+  current cells.
 - Output streams while Magma runs. Recognized runtime and syntax diagnostics
   produce a structured Jupyter error and allow the client to stop queued
   execution.

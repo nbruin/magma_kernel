@@ -66,12 +66,12 @@ class MagmaKernel(Kernel):
         allow_stdin=False, *, cell_meta=None, cell_id=None,
     ):
         reply = {"status": "ok", "execution_count": self.execution_count, "user_expressions": {}}
-        code = code.strip()
-        if not code:
+        if not code or code.isspace():
             return reply
-        if code.startswith("?"):
+        help_code = code.lstrip()
+        if help_code.startswith("?"):
             if not silent:
-                term = code[1:].strip()
+                term = help_code[1:].strip()
                 metadata = {}
                 if os.environ.get("MAGMA_JUPYTER_HANDBOOK_URL"):
                     metadata["magma_handbook_query"] = term
@@ -92,7 +92,7 @@ class MagmaKernel(Kernel):
                 )
 
         try:
-            error = await asyncio.to_thread(self.magma.execute, code, publish)
+            error = await asyncio.to_thread(self.magma.execute, code, publish, cell_id)
         except SessionLost as exc:
             error = ("MagmaSessionLost", str(exc))
         except (OSError, pexpect.ExceptionPexpect) as exc:
