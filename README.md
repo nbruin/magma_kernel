@@ -181,3 +181,12 @@ With the kernel registered and Magma available, run this from the checkout.
 ```sh
 python -m unittest discover -s tests -v
 ```
+
+## Use of generative AI
+
+Versions prior to v1.0.0 are human written. The v1.0.0 rewrite and further is
+entirely written by generative AI (GPT-Sol-6.2 at "Medium" effort) under human
+guidance. Generated code has been reviewed but not to the line-by-line level.
+It has been human-tested for basic function. The commit history provides a record
+of the steps of software development: the core is quite simple and non-essential
+features are developed on top of it.
