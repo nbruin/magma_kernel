@@ -83,15 +83,6 @@ A bare `?` opens the local handbook home page in JupyterLab and gives a link
 to it in Jupyter Notebook. If the server cannot find a local handbook, both
 frontends provide clickable links to the public Magma handbook in a browser tab.
 
-## Magma debugger
-
-Magma may drop into a debug loop upon encountering an error if
-`SetDebugOnError(true);` is active. The kernel recognizes the `debug>` prompt
-and displays it under the failing cell. Typing `help` displays the commands
-available; see the
-[Magma debugger documentation](https://docs.magma-maths.org/v2.30-1/MagmaLanguage/DebuggingMagmaCode/using-debugger.html).
-Magma's debugger is off by default.
-
 ### Local handbook discovery
 
 The wheel enables a Jupyter Server extension that serves the installed HTML
@@ -103,6 +94,33 @@ HTML directory. Otherwise, the extension finds `MAGMA_EXECUTABLE` (default
 `magma`), resolves symlinks, and looks for `doc/html` beside that executable.
 The directory must contain both `index.html` and `search.html`. Restart
 Jupyter after changing the directory setting.
+
+## Magma debugger
+
+Run `SetDebugOnError(true);` in the Magma session before running the code
+you want to debug. If Magma stops on an error, Jupyter normally shows a
+`debug>` input prompt under the failing cell.
+
+In JupyterLab, the **Magma Debugger** tab in the right sidebar can inspect
+the stopped session. The tab is visible by default. Turn it off under
+**Settings → Settings Editor → Magma → Show debugger sidebar**.
+Turning the setting off sends any active stop back to the text prompt if
+the client supports stdin.
+
+The debugger starts in **Text prompt** mode. Select a Magma notebook or
+console and click **Switch to Sidebar** before running the code to inspect.
+Click a frame in the call stack to see its source and local identifiers.
+For cell source, a label such as `In [17] · line 6` identifies the last run
+that used that cached source and the source line. Unchanged reruns update the
+label while reusing the source file. **Show More Below** expands the
+source listing when more lines are available. Use **Evaluate** below the
+locals to inspect an expression in the selected frame. **Exit Debugger**
+reports the original error and returns to the Magma session.
+**Switch to Text Prompt** restores the in-cell prompt.
+
+Typing `help` at the text prompt lists the available commands. See the
+[Magma debugger documentation](https://docs.magma-maths.org/v2.30-1/MagmaLanguage/DebuggingMagmaCode/using-debugger.html).
+Magma has `SetDebugOnError(false);` by default.
 
 ## Syntax highlighting in JupyterLab
 
@@ -122,8 +140,9 @@ and word comparisons such as `lt` and `gt`.
 Magma writes diagnostics and ordinary output to the same stream. Error
 detection matches diagnostic prefixes at the start of lines. User output
 with those prefixes can be treated as an error, and diagnostics with other
-formats may be missed. `user_expressions` and the Jupyter debugger sidebar
-are unsupported. Multiline completeness requests return `unknown`.
+formats may be missed. The Magma Debugger tab uses its own kernel requests.
+`user_expressions` are unsupported. Multiline completeness requests return
+`unknown`.
 
 The bounded source cache stores up to 16 MiB and 256 source files. When a cell
 is rerun with changed code, its earlier revision is evicted first under storage

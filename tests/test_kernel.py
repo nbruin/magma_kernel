@@ -1,6 +1,8 @@
 """Integration tests for an installed magmakernel kernelspec and real Magma."""
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import monotonic
 
 from jupyter_client import KernelManager
@@ -8,7 +10,10 @@ from jupyter_client import KernelManager
 
 class KernelTest(unittest.TestCase):
     def setUp(self):
-        self.manager = KernelManager(kernel_name="magmakernel", transport="ipc")
+        directory = self.enterContext(TemporaryDirectory(prefix="magma-kernel-test-"))
+        self.manager = KernelManager(
+            kernel_name="magmakernel", transport="ipc", ip=str(Path(directory, "kernel")),
+        )
         self.manager.start_kernel()
         self.addCleanup(self.manager.shutdown_kernel)
         self.client = self.manager.client()
@@ -71,20 +76,24 @@ class KernelTest(unittest.TestCase):
         self.assertIn("line 4, column", output)
         self.assertIn("return 1/n;", output)
 
-    def start_debugger(self, allow_stdin=True):
-        self.assert_output(
+    def start_debugger(self, allow_stdin=True, repeat=False):
+        source_context = "    // source context\n" * 12
+        code = (
             "function broken(n)\n"
             "    k := n + 41;\n"
             "    return 1/n;\n"
             "end function;\n"
             "function outer(n)\n"
             "    k := n + 101;\n"
+            f"{source_context}"
             "    return broken(n);\n"
             "end function;\n"
             "saved := 19;\n"
-            "SetDebugOnError(true);",
-            "",
+            "SetDebugOnError(true);"
         )
+        self.assert_output(code, "")
+        if repeat:
+            self.assert_output(code, "")
         return self.client.execute("outer(0);", allow_stdin=allow_stdin)
 
     def assert_debug_prompt(self, message_id):
@@ -116,6 +125,53 @@ class KernelTest(unittest.TestCase):
 
     def test_debugger_exits_without_stdin(self):
         message_id = self.start_debugger(allow_stdin=False)
+        self.assertEqual(self.reply(message_id)["ename"], "MagmaError")
+        self.assert_output("saved;", "19")
+
+    def sidebar_request(self, command, **arguments):
+        message = self.client.session.msg(
+            "debug_request", dict(type="request", command=command, seq=1, arguments=arguments)
+        )
+        self.client.control_channel.send(message)
+        reply = self.client.get_control_msg(timeout=5)
+        self.assertEqual(reply["parent_header"]["msg_id"], message["msg_id"])
+        self.assertTrue(reply["content"]["success"], reply["content"])
+        return reply["content"]["body"]
+
+    def test_debugger_sidebar(self):
+        self.sidebar_request("magmaSidebarArm", enabled=True)
+        message_id = self.start_debugger(allow_stdin=False, repeat=True)
+        states = (content["body"] for kind, content in self.events(message_id) if kind == "debug_event")
+        self.assertIn("Division by zero", next(states)["error"])
+        for command, expected in (
+            ("bt", "#1  outer("), ("frame 1", ""), ("id", "k"),
+            ("print k", "101"), ("list", "function outer(n)"),
+            ("list 30", "return broken(n);"),
+        ):
+            self.sidebar_request("magmaSidebarCommand", line=command)
+            state = next(states)
+            self.assertEqual(state["command"], command)
+            self.assertTrue(state["ready"])
+            self.assertIn(expected, state["output"])
+            if command == "bt":
+                self.assertRegex(state["output"], r"/jupyter-magma-[^/]+/1-[0-9a-f]{32}\.m:")
+                self.assertEqual(list(state["sourceCounts"].values()), [2])
+            if command == "list":
+                self.assertNotIn("return broken(n);", state["output"])
+        self.sidebar_request("magmaSidebarCommand", line="quit")
+        self.assertIsNone(next(states)["error"])
+        self.assertEqual(self.reply(message_id)["ename"], "MagmaError")
+        self.assert_output("saved;", "19")
+
+    def test_disabling_sidebar_hands_off_active_stop_to_text_prompt(self):
+        self.sidebar_request("magmaSidebarArm", enabled=True)
+        message_id = self.start_debugger()
+        states = (content["body"] for kind, content in self.events(message_id) if kind == "debug_event")
+        self.assertTrue(next(states)["ready"])
+        self.assertFalse(self.sidebar_request("magmaSidebarArm", enabled=False)["armed"])
+        self.assertIsNone(next(states)["error"])
+        self.assert_debug_prompt(message_id)
+        self.client.input("quit")
         self.assertEqual(self.reply(message_id)["ename"], "MagmaError")
         self.assert_output("saved;", "19")
 

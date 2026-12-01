@@ -1,6 +1,7 @@
 import { IEditorLanguageRegistry } from '@jupyterlab/codemirror';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { handbook } from './handbook.js';
+import { debuggerSidebar } from './debugger.js';
 import { magma } from './language.js';
 
 const language = {
@@ -24,4 +25,4 @@ const language = {
   }
 };
 
-export default [language, handbook];
+export default [language, handbook, debuggerSidebar];

@@ -14,6 +14,21 @@ class CellSourceCacheTest(unittest.TestCase):
             self.assertEqual(path.read_bytes(), source)
             return path
 
+    def test_execution_count_belongs_to_source_revision(self):
+        cache = self.cache()
+        with cache.source(b"original", "edited", execution_count=17) as original:
+            self.assertTrue(original.name.startswith("17-"))
+        with cache.source(b"modified", "edited", execution_count=19) as modified:
+            self.assertTrue(modified.name.startswith("19-"))
+        with cache.source(b"original", "edited", execution_count=23) as repeated:
+            self.assertEqual(repeated, original)
+        with cache.source(b"original", "edited") as repeated_without_history:
+            self.assertEqual(repeated_without_history, original)
+        self.assertEqual(
+            cache.execution_counts(f"at {original}:6\n at {modified}:8"),
+            {str(original): 23, str(modified): 19},
+        )
+
     def test_superseded_revision_is_evicted_before_older_current_revision(self):
         cache = self.cache(max_files=3)
         other = self.submit(cache, b"other", "other")

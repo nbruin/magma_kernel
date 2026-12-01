@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 import pexpect
 from ipykernel.kernelbase import Kernel
 
-from .session import DEBUG_PROMPT, MagmaSession, SessionLost
+from .session import DEBUG_PROMPT, MagmaSession, SessionLost, valid_debug_input
 
 
 HANDBOOK = "https://magma.maths.usyd.edu.au/magma/handbook/"
@@ -60,6 +60,27 @@ class MagmaKernel(Kernel):
         self.magma.stopping.set()
         await asyncio.to_thread(self.magma.close)
         return await super().do_shutdown(restart)
+
+    async def do_debug_request(self, request):
+        command = request.get("command")
+        args = request.get("arguments", {})
+        reply = dict(type="response", command=command, request_seq=request.get("seq", 0),
+                     seq=0, success=True)
+        try:
+            if command == "magmaSidebarArm":
+                self.magma.sidebar.arm(args.get("enabled") is True)
+            elif command == "magmaSidebarCommand":
+                line = args.get("line")
+                if not (isinstance(line, str) and valid_debug_input(line)
+                        and re.fullmatch(r"bt|id|list(?: [1-9][0-9]{0,5})?|quit|frame [0-9]+|print .+", line)):
+                    raise ValueError("Invalid Magma debugger command.")
+                self.magma.sidebar.submit(line)
+            elif command != "magmaSidebarState":
+                raise ValueError("Unsupported debugger request.")
+            reply["body"] = self.magma.sidebar.state()
+        except ValueError as exc:
+            reply.update(success=False, message=str(exc))
+        return reply
 
     async def read_debug_input(self, ident, parent):
         # The shell loop owns the stdin socket. Poll without blocking so the
@@ -114,6 +135,14 @@ class MagmaKernel(Kernel):
                 )
 
         request_debug_input = None
+        sidebar_notify = None
+        if not silent:
+            def sidebar_notify(state):
+                loop.call_soon_threadsafe(
+                    self.send_response, self.iopub_socket, "debug_event",
+                    {"type": "event", "event": "magmaSidebarState", "seq": 0, "body": state},
+                )
+
         if allow_stdin and not silent:
             ident = self._get_shell_context_var(self._shell_parent_ident)
             parent = self.get_parent("shell")
@@ -123,7 +152,8 @@ class MagmaKernel(Kernel):
 
         try:
             error = await asyncio.to_thread(
-                self.magma.execute, code, publish, cell_id, request_debug_input,
+                self.magma.execute, code, publish, cell_id, request_debug_input, sidebar_notify,
+                execution_count=self.execution_count if store_history and not silent else None,
             )
         except SessionLost as exc:
             error = ("MagmaSessionLost", str(exc))

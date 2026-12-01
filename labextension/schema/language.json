@@ -1,6 +1,6 @@
 {
   "title": "Magma",
-  "description": "Settings for Magma syntax highlighting.",
+  "description": "Settings for Magma syntax highlighting and debugging.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -9,6 +9,12 @@
       "description": "Use Magma syntax highlighting by default when opening .m files. Reload JupyterLab after changing this setting.",
       "type": "boolean",
       "default": false
+    },
+    "showSidebar": {
+      "title": "Show debugger sidebar",
+      "description": "Show the Magma Debugger tab in the right sidebar. Turning it off switches Magma sessions back to the text prompt.",
+      "type": "boolean",
+      "default": true
     }
   }
 }
