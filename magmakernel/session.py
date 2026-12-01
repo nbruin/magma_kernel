@@ -10,6 +10,8 @@ from .source_cache import CellSourceCache
 
 
 DIAGNOSTIC = re.compile(r"^\s*((?:Runtime|User|Internal|System) error)\b(.*)$")
+DEBUG_PROMPT = "debug> "
+INVALID_DEBUG_INPUT = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")
 
 
 class SessionLost(Exception):
@@ -76,7 +78,7 @@ class MagmaSession:
                 raise SessionLost("Magma stopped responding. Session state was lost.") from exc
             return self.child.before.replace("\r\n", "\n")
 
-    def execute(self, code, publish, cell_id=None):
+    def execute(self, code, publish, cell_id=None, request_debug_input=None):
         with self.lock:
             if self.stopping.is_set():
                 raise SessionLost("The kernel is shutting down.")
@@ -86,14 +88,40 @@ class MagmaSession:
             with self.sources.source(source, cell_id) as filename:
                 magma_path = str(filename).replace("\\", "\\\\").replace('"', '\\"')
                 self.child.sendline(f'load "{magma_path}";')
-                return self.read_cell(str(filename), publish)
+                return self.read_cell(str(filename), publish, request_debug_input)
 
-    def read_cell(self, filename, publish):
+    def debug_command(self, request_input, publish):
+        if request_input is None:
+            return "quit"
+        while not (self.interrupt.is_set() or self.stopping.is_set()):
+            reply = request_input()
+            try:
+                while not (self.interrupt.is_set() or self.stopping.is_set()):
+                    try:
+                        command = reply.result(timeout=0.1)
+                        break
+                    except TimeoutError:
+                        if not self.child.isalive():
+                            self.close()
+                            raise SessionLost("Magma exited while waiting for debugger input.")
+                else:
+                    break
+            finally:
+                reply.cancel()
+            if command == "\x04":
+                return "quit"
+            if not INVALID_DEBUG_INPUT.search(command) and len(command.encode("utf-8")) <= 4095:
+                return command
+            publish("Enter one debugger command of at most 4095 bytes.\n")
+        return "quit"
+
+    def read_cell(self, filename, publish, request_debug_input=None):
         pending = ""
         first_line = True
         continued_line = False
         error = None
         deadline = None
+        debugging = False
         while True:
             if self.stopping.is_set():
                 raise SessionLost("The kernel is shutting down.")
@@ -129,7 +157,7 @@ class MagmaSession:
                     if line.startswith(f'Loading "{filename}"'):
                         continue
                 line = line.replace("\r\n", "\n").replace(f'In file "{filename}"', "In this cell")
-                diagnostic = None if continued_line else DIAGNOSTIC.match(line)
+                diagnostic = None if continued_line or debugging else DIAGNOSTIC.match(line)
                 continued_line = not line.endswith("\n")
                 if diagnostic:
                     error = ("MagmaError", line.strip())
@@ -145,3 +173,13 @@ class MagmaSession:
             if eof:
                 self.close()
                 raise SessionLost("Magma exited. Session state was lost; the next cell starts a new session.")
+            if error and not continued_line and pending == DEBUG_PROMPT:
+                if not debugging and request_debug_input is not None and deadline is None:
+                    publish(error[1] + "\n")
+                debugging = True
+                pending = ""
+                command = self.debug_command(request_debug_input, publish) if deadline is None else "quit"
+                if self.interrupt.is_set() and deadline is None:
+                    deadline = monotonic() + 5
+                    command = "quit"
+                self.child.sendline(command)

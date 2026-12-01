@@ -8,10 +8,11 @@ This kernel is a complete rewrite that incorporates improvements from
 [Costa's Magma kernel](https://github.com/edgarcosta/magma_kernel).
 
 - Tab completion uses Magma's built-in completion.
-- Help uses the local Magma handbook when available.
-- Shift-Tab offers a handbook link for the name at the cursor.
+- Help via `?` or via `Shift-Tab` uses the local
+  Magma handbook when available.
 - JupyterLab opens local help in a pane beside the notebook.
 - A custom CodeMirror mode highlights Magma syntax.
+- Magma's debugging facilities are supported.
 
 ## Install
 
@@ -56,9 +57,7 @@ server environment. The kernelspec identifier is `magmakernel`.
   persist across cells. The kernel appends a semicolon when the last
   non-whitespace character is something else. Write the semicolon explicitly
   before a trailing comment.
-- Cell sources are cached to help tracebacks in error reporting. The cache is
-  capped in size with an eviction strategy that tries to preserve sources in
-  current cells.
+- Cell sources are cached to help tracebacks in error reporting.
 - Output streams while Magma runs. Recognized runtime and syntax diagnostics
   produce a structured Jupyter error and allow the client to stop queued
   execution.
@@ -66,12 +65,8 @@ server environment. The kernelspec identifier is `magmakernel`.
 - Jupyter's interrupt command interrupts the active Magma computation.
   If the process exits or fails to respond to an interrupt, the kernel reports
   the loss of session state and starts a fresh Magma process on the next cell.
-
-Magma writes diagnostics and ordinary output to the same stream. Error
-detection matches diagnostic prefixes at the start of lines. User output
-with those prefixes can be treated as an error, and diagnostics with other
-formats may be missed. Frontend stdin, `user_expressions`, and the Jupyter
-debugger are unsupported. Multiline completeness requests return `unknown`.
+- Magma's debug loop is recognized and supported. It allows inspection of stack
+  frames and local variables when an error has occurred.
 
 ## Magma help
 
@@ -87,6 +82,15 @@ The tooltip offers a link to the handbook search results.
 A bare `?` opens the local handbook home page in JupyterLab and gives a link
 to it in Jupyter Notebook. If the server cannot find a local handbook, both
 frontends provide clickable links to the public Magma handbook in a browser tab.
+
+## Magma debugger
+
+Magma may drop into a debug loop upon encountering an error if
+`SetDebugOnError(true);` is active. The kernel recognizes the `debug>` prompt
+and displays it under the failing cell. Typing `help` displays the commands
+available; see the
+[Magma debugger documentation](https://docs.magma-maths.org/v2.30-1/MagmaLanguage/DebuggingMagmaCode/using-debugger.html).
+Magma's debugger is off by default.
 
 ### Local handbook discovery
 
@@ -112,6 +116,19 @@ The setting is off by default.
 The editor distinguishes tuple brackets, generator declarations, and
 constructor brackets. It also highlights constructor separators, map arrows,
 and word comparisons such as `lt` and `gt`.
+
+## Technical notes about notebook implementation
+
+Magma writes diagnostics and ordinary output to the same stream. Error
+detection matches diagnostic prefixes at the start of lines. User output
+with those prefixes can be treated as an error, and diagnostics with other
+formats may be missed. `user_expressions` and the Jupyter debugger sidebar
+are unsupported. Multiline completeness requests return `unknown`.
+
+The bounded source cache stores up to 16 MiB and 256 source files. When a cell
+is rerun with changed code, its earlier revision is evicted first under storage
+pressure. The kernel uses submitted cell IDs and can’t tell which cells are currently
+visible. Magma may report source as unavailable after eviction. 
 
 ## Build the wheel
 

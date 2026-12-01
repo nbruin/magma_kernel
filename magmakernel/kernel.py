@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 import pexpect
 from ipykernel.kernelbase import Kernel
 
-from .session import MagmaSession, SessionLost
+from .session import DEBUG_PROMPT, MagmaSession, SessionLost
 
 
 HANDBOOK = "https://magma.maths.usyd.edu.au/magma/handbook/"
@@ -61,6 +61,28 @@ class MagmaKernel(Kernel):
         await asyncio.to_thread(self.magma.close)
         return await super().do_shutdown(restart)
 
+    async def read_debug_input(self, ident, parent):
+        # The shell loop owns the stdin socket. Poll without blocking so the
+        # worker can cancel this request when Magma is interrupted or exits.
+        while self.stdin_socket.poll(0):
+            self.stdin_socket.recv_multipart()
+        request = self.session.send(
+            self.stdin_socket, "input_request",
+            {"prompt": DEBUG_PROMPT, "password": False}, parent=parent, ident=ident,
+        )
+        while True:
+            try:
+                sender, reply = self.session.recv(self.stdin_socket)
+            except (ValueError, TypeError):
+                self.log.warning("Invalid debugger input reply", exc_info=True)
+            else:
+                if sender == ident and reply and reply["msg_type"] == "input_reply":
+                    reply_to = reply["parent_header"].get("msg_id")
+                    value = reply["content"].get("value")
+                    if reply_to in (None, request["msg_id"]) and isinstance(value, str):
+                        return value
+            await asyncio.sleep(0.05)
+
     async def do_execute(
         self, code, silent, store_history=True, user_expressions=None,
         allow_stdin=False, *, cell_meta=None, cell_id=None,
@@ -91,8 +113,18 @@ class MagmaKernel(Kernel):
                     {"name": "stdout", "text": text},
                 )
 
+        request_debug_input = None
+        if allow_stdin and not silent:
+            ident = self._get_shell_context_var(self._shell_parent_ident)
+            parent = self.get_parent("shell")
+
+            def request_debug_input():
+                return asyncio.run_coroutine_threadsafe(self.read_debug_input(ident, parent), loop)
+
         try:
-            error = await asyncio.to_thread(self.magma.execute, code, publish, cell_id)
+            error = await asyncio.to_thread(
+                self.magma.execute, code, publish, cell_id, request_debug_input,
+            )
         except SessionLost as exc:
             error = ("MagmaSessionLost", str(exc))
         except (OSError, pexpect.ExceptionPexpect) as exc:

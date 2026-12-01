@@ -71,6 +71,61 @@ class KernelTest(unittest.TestCase):
         self.assertIn("line 4, column", output)
         self.assertIn("return 1/n;", output)
 
+    def start_debugger(self, allow_stdin=True):
+        self.assert_output(
+            "function broken(n)\n"
+            "    k := n + 41;\n"
+            "    return 1/n;\n"
+            "end function;\n"
+            "function outer(n)\n"
+            "    k := n + 101;\n"
+            "    return broken(n);\n"
+            "end function;\n"
+            "saved := 19;\n"
+            "SetDebugOnError(true);",
+            "",
+        )
+        return self.client.execute("outer(0);", allow_stdin=allow_stdin)
+
+    def assert_debug_prompt(self, message_id):
+        request = self.client.get_stdin_msg(timeout=5)
+        self.assertEqual(request["parent_header"]["msg_id"], message_id)
+        self.assertEqual(request["msg_type"], "input_request")
+        self.assertEqual(request["content"], {"prompt": "debug> ", "password": False})
+        return request
+
+    def test_debugger_stdin(self):
+        message_id = self.start_debugger()
+        for command in ("bt", "id", "p k", "frame 1", "p k", "p 1/0", "quit"):
+            request = self.assert_debug_prompt(message_id)
+            if command == "frame 1":
+                # JupyterLab includes the input request header in its reply.
+                reply = self.client.session.msg("input_reply", {"value": command}, parent=request)
+                self.client.stdin_channel.send(reply)
+            else:
+                self.client.input(command)
+        reply = self.reply(message_id)
+        self.assertEqual(reply["ename"], "MagmaError")
+        self.assertIn("Division by zero", reply["evalue"])
+        output = "".join(content["text"] for kind, content in self.events(message_id) if kind == "stream")
+        self.assertIn("#0 *broken(", output)
+        self.assertIn("\n41\n", output)
+        self.assertIn("\n101\n", output)
+        self.assertIn("Illegal zero denominator", output)
+        self.assert_output("saved;", "19")
+
+    def test_debugger_exits_without_stdin(self):
+        message_id = self.start_debugger(allow_stdin=False)
+        self.assertEqual(self.reply(message_id)["ename"], "MagmaError")
+        self.assert_output("saved;", "19")
+
+    def test_interrupt_while_waiting_at_debugger_prompt(self):
+        message_id = self.start_debugger()
+        self.assert_debug_prompt(message_id)
+        self.manager.interrupt_kernel()
+        self.assertEqual(self.reply(message_id)["ename"], "KeyboardInterrupt")
+        self.assert_output("saved;", "19")
+
     def test_help_completion_and_silence(self):
         info = self.reply(self.client.kernel_info())
         self.assertEqual(info["supported_features"], [])
