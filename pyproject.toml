@@ -17,4 +17,4 @@ magmakernel-install = "magmakernel.install:main"
 include = ["magmakernel"]
 
 [tool.setuptools.package-data]
-magmakernel = ["kernel.json"]
+magmakernel = ["kernel.json", "logo-svg.svg"]

@@ -15,11 +15,13 @@ def main():
     location.add_argument("--prefix")
     args = parser.parse_args()
     prefix = sys.prefix if args.sys_prefix else args.prefix
-    spec_text = files("magmakernel").joinpath("kernel.json").read_text(encoding="utf-8")
+    resources = files("magmakernel")
+    spec_text = resources.joinpath("kernel.json").read_text(encoding="utf-8")
     spec = json.loads(spec_text)
     spec["argv"][0] = sys.executable
     with TemporaryDirectory() as directory:
         Path(directory, "kernel.json").write_text(json.dumps(spec), encoding="utf-8")
+        Path(directory, "logo-svg.svg").write_bytes(resources.joinpath("logo-svg.svg").read_bytes())
         path = KernelSpecManager().install_kernel_spec(
             directory, "magmakernel", user=prefix is None, prefix=prefix
         )

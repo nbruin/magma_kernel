@@ -18,7 +18,10 @@ target = Path("share/jupyter/labextensions/jupyterlab-magma")
 files_by_directory = {
     Path("etc/jupyter/jupyter_server_config.d"): ["jupyter-config/magmakernel.json"],
     target: [str(manifest), "labextension/install.json"],
-    Path("share/jupyter/kernels/magmakernel"): ["magmakernel/kernel.json"],
+    Path("share/jupyter/kernels/magmakernel"): [
+        "magmakernel/kernel.json",
+        "magmakernel/logo-svg.svg",
+    ],
 }
 for directory in ("static", "schemas"):
     for asset in sorted((extension / directory).rglob("*")):
