@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" aria-label="Magma" width="64" height="64" viewBox="0 0 64 64" role="img">
+  <!-- Official Magma mark from https://magma-maths.org/_web-base/images/favicons/favicon.svg -->
+  <rect x="5" y="5" width="54" height="54" rx="9" fill="#fffaf6" stroke="#b0a49f" />
+  <svg width="50" height="50" viewBox="0 0 5461.333 5461.333" x="7" y="7">
+    <path d="M0 0h336.358l-1375.735 2438.302-413.669-733.162-413.668 733.162L-3242.453 0h336.367l1039.372 1842.138 245.488-435.08L-2415.121 0h1924.16l-793.897 1407.058 245.481 435.08z" style="fill:#151515;fill-opacity:1;fill-rule:nonzero;stroke:none" transform="matrix(1.33333 0 0 -1.33333 4668.064 5244.172)" />
+    <path d="M0 0h-922.483l461.226 817.483z" style="fill:#e54725;fill-opacity:1;fill-rule:nonzero;stroke:none" transform="matrix(1.33333 0 0 -1.33333 3345.678 4855.506)" />
+    <path d="M1938.222 2663.027h255.429v1270.102h-255.429ZM1571.508 3808.36h-287.101l-332.949-510.28 332.954-510.285h287.102l-332.956 510.285zm1573.068-510.28-332.959-510.285h-287.102l332.961 510.285-332.956 510.28h287.102z" style="fill:#e54725;fill-opacity:1;fill-rule:nonzero;stroke:none" transform="matrix(1.33333 0 0 -1.33333 0 5461.333)" />
+  </svg>
+</svg>
