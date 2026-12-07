@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "magmakernel"
-version = "1.0.3"
+version = "1.0.4"
 description = "A Jupyter kernel for the Magma computer algebra system"
 readme = "README.md"
 requires-python = ">=3.11"
