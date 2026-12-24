@@ -1,20 +1,22 @@
 import { ILabShell } from '@jupyterlab/application';
 import { IFrame, MainAreaWidget, ToolbarButton } from '@jupyterlab/apputils';
 import { PageConfig, URLExt } from '@jupyterlab/coreutils';
+import { IMainMenu } from '@jupyterlab/mainmenu';
 import { INotebookTracker } from '@jupyterlab/notebook';
 
 export const handbook = {
   id: 'jupyterlab-magma:handbook',
   autoStart: true,
   requires: [INotebookTracker],
-  optional: [ILabShell],
-  activate: (_app, notebooks, shell) => {
+  optional: [ILabShell, IMainMenu],
+  activate: (app, notebooks, shell, mainMenu) => {
     if (!shell) {
       return;
     }
 
     const base = URLExt.join(PageConfig.getBaseUrl(), 'magma-handbook');
     const searchUrl = new URL(URLExt.join(base, 'search.html'), window.location.href);
+    const homeUrl = new URL('index.html', searchUrl);
     const handbookPath = new URL(base + '/', searchUrl).pathname;
     let pane;
     let frame;
@@ -38,7 +40,7 @@ export const handbook = {
 
     const open = (url, notebook) => {
       if (!pane || pane.isDisposed) {
-        frame = new IFrame({ sandbox: ['allow-scripts', 'allow-same-origin'] });
+        frame = new IFrame({ sandbox: ['allow-forms', 'allow-scripts', 'allow-same-origin'] });
         const element = frame.node.querySelector('iframe');
         element.title = 'Magma Handbook';
         pane = new MainAreaWidget({ content: frame });
@@ -99,6 +101,50 @@ export const handbook = {
       shell.activateById(pane.id);
     };
 
+    if (mainMenu) {
+      const { commands } = app;
+      const menu = mainMenu.helpMenu;
+      const kernelHelp = 'help-menu-magmakernel:Magma Handbook';
+      const paneHelp = 'jupyterlab-magma:open-handbook';
+      commands.addCommand(paneHelp, {
+        label: () => commands.label(kernelHelp),
+        isVisible: () => commands.isVisible(kernelHelp),
+        isEnabled: () => commands.isEnabled(kernelHelp),
+        execute: async () => {
+          const notebook = shell.currentWidget;
+          if (notebook && notebooks.has(notebook)) {
+            const info = await notebook.sessionContext.session?.kernel?.info;
+            const link = info?.help_links?.find(link => link.text === 'Magma Handbook');
+            if (link && new URL(link.url, window.location.href).href === homeUrl.href &&
+                !notebook.isDisposed) {
+              open(homeUrl.href, notebook);
+              return;
+            }
+          }
+          return commands.execute(kernelHelp);
+        }
+      });
+
+      const replaceHelpItem = () => {
+        const index = menu.items.findIndex(item => item.command === kernelHelp);
+        if (index >= 0) {
+          const rank = menu.getRankAt(index);
+          menu.removeItemAt(index);
+          menu.insertItem(index, { command: paneHelp, rank });
+        }
+      };
+      replaceHelpItem();
+      commands.commandChanged.connect((_commands, change) => {
+        if (change.id === kernelHelp) {
+          if (change.type === 'added') {
+            // JupyterLab adds the menu item immediately after registering its command.
+            queueMicrotask(replaceHelpItem);
+          }
+          commands.notifyCommandChanged(paneHelp);
+        }
+      });
+    }
+
     // Only intercept the marked inspection link. The href also works in a browser tab.
     document.addEventListener('click', event => {
       if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
@@ -130,7 +176,7 @@ export const handbook = {
         }
         const url = query
           ? searchUrl.href + '?' + new URLSearchParams({ q: query })
-          : URLExt.join(base, 'index.html');
+          : homeUrl.href;
         open(url, notebook);
       });
     };

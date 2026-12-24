@@ -80,8 +80,10 @@ The tooltip offers a link to the handbook search results.
 | Jupyter Notebook | Click the link in the cell output or Shift-Tab tooltip to open the handbook in a browser tab. |
 
 A bare `?` opens the local handbook home page in JupyterLab and gives a link
-to it in Jupyter Notebook. If the server cannot find a local handbook, both
-frontends provide clickable links to the public Magma handbook in a browser tab.
+to it in Jupyter Notebook. In an active Magma notebook in JupyterLab,
+**Help → Magma Handbook** opens the same local pane. If the server cannot find
+a local handbook, both frontends provide clickable links to the public Magma
+handbook in a browser tab.
 
 ### Local handbook discovery
 

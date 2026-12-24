@@ -19,6 +19,7 @@
     "@jupyterlab/apputils": "^4.7.6",
     "@jupyterlab/codemirror": "^4.0.0",
     "@jupyterlab/coreutils": "^6.6.6",
+    "@jupyterlab/mainmenu": "4.6.6",
     "@jupyterlab/notebook": "^4.6.6",
     "@jupyterlab/settingregistry": "^4.6.6",
     "@lezer/common": "^1.0.0",
